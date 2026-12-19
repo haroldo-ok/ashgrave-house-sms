@@ -1,0 +1,24 @@
+symbols ashgrave.noi
+run 200
+tap 1
+run 90
+tap 1
+waituntil game_state == 1 200 w1
+run 40
+echo == frame rate while walking (two actors in library later)
+print frame_count w1
+hold up
+run 100
+hold none
+print frame_count w1
+print act
+print act+2
+poke act 6144
+poke act+2 30720
+print act
+run 1
+print act
+print act+2
+run 10
+print act
+print act+2

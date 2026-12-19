@@ -1,0 +1,40 @@
+symbols ashgrave.noi
+run 200
+tap 1
+run 90
+tap 1
+waituntil game_state == 1 200 w1
+run 40
+echo == frame rate while walking (two actors in library later)
+print frame_count w1
+hold up
+run 100
+hold none
+run 30
+print frame_count w1
+echo == go to library unarmed and let the Hollow win
+poke act 6144
+poke act+2 30720
+poke act+4 192 w1
+hold up
+waituntil room_id == 2 120 w1
+hold none
+run 60
+print frame_count w1
+run 100
+print frame_count w1
+poke act 23040
+poke act+2 25600
+poke act+26 23040
+poke act+28 31000
+waituntil player_hp < 6 300 w1
+screenshot shots/20_hurt.ppm
+waituntil game_state == 2 1500 w1
+run 80
+screenshot shots/21_dead.ppm
+tap 1
+waituntil game_state == 0 300 w1
+run 100
+expectvdp display 1
+screenshot shots/22_back_title.ppm
+expectpace 0

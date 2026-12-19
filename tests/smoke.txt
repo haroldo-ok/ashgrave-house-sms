@@ -1,0 +1,24 @@
+symbols ashgrave.noi
+run 200
+expectvdp display 1
+expectcolors 6
+screenshot shots/00_title.ppm
+tap 1
+run 90
+screenshot shots/01_intro.ppm
+tap 1
+waituntil game_state == 1 200 w1
+run 60
+expectvdp display 1
+print room_id w1
+print view_id w1
+print act
+print act+2
+screenshot shots/02_foyer.ppm
+hold up
+run 50
+hold none
+run 10
+print act
+print act+2
+screenshot shots/03_walk.ppm

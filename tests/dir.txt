@@ -1,0 +1,81 @@
+symbols ashgrave.noi
+echo == boot / title
+run 200
+expectvdp display 1
+expectcolors 8
+tap 1
+run 90
+tap 1
+waituntil game_state == 1 200 w1
+run 40
+expect room_id == 0 w1
+expect player_hp == 6 w1
+
+hold up
+waituntil room_id == 1 120 w1
+hold none
+run 60
+poke act 24576
+poke act+2 24576
+poke act+4 0 w1
+run 30
+print act+12
+print act+14
+hold up
+run 24
+hold none
+print act+12
+print act+14
+hold up
+run 8
+screenshot shots/dir_0.ppm
+hold none
+run 20
+poke act 24576
+poke act+2 24576
+poke act+4 64 w1
+run 30
+print act+12
+print act+14
+hold up
+run 24
+hold none
+print act+12
+print act+14
+hold up
+run 8
+screenshot shots/dir_64.ppm
+hold none
+run 20
+poke act 24576
+poke act+2 24576
+poke act+4 128 w1
+run 30
+print act+12
+print act+14
+hold up
+run 24
+hold none
+print act+12
+print act+14
+hold up
+run 8
+screenshot shots/dir_128.ppm
+hold none
+run 20
+poke act 24576
+poke act+2 24576
+poke act+4 192 w1
+run 30
+print act+12
+print act+14
+hold up
+run 24
+hold none
+print act+12
+print act+14
+hold up
+run 8
+screenshot shots/dir_192.ppm
+hold none
+run 20

@@ -1,0 +1,217 @@
+symbols ashgrave.noi
+echo == boot / title
+run 200
+expectvdp display 1
+expectcolors 8
+screenshot shots/00_title.ppm
+tap 1
+run 90
+screenshot shots/01_intro.ppm
+tap 1
+waituntil game_state == 1 200 w1
+run 40
+expect room_id == 0 w1
+expect player_hp == 6 w1
+screenshot shots/02_foyer.ppm
+
+echo == walk east through the door into the study
+poke act 58880
+poke act+2 30720
+poke act+4 64 w1
+hold up
+waituntil room_id == 1 120 w1
+hold none
+run 60
+expectvdp display 1
+screenshot shots/03_study.ppm
+
+echo == take the poker by the fireplace
+poke act 34816
+poke act+2 39168
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 2 60 w1
+run 60
+run 40
+screenshot shots/04_poker.ppm
+tap 1
+run 120
+expect inv == 2 w1
+
+echo == take the brandy on the side table
+poke act 18432
+poke act+2 18432
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 3 60 w1
+run 60
+tap 1
+run 120
+expect inv == 6 w1
+echo == examine the desk
+poke act 26624
+poke act+2 18432
+poke act+4 64 w1
+run 40
+tap 1
+waituntil texts_shown == 4 120 w1
+run 60
+screenshot shots/05_desk.ppm
+tap 1
+run 120
+
+echo == inventory screen
+tap 2
+run 80
+screenshot shots/05b_inventory.ppm
+tap 2
+run 120
+expectvdp display 1
+expect game_state == 1 w1
+echo == back to the foyer, then the library
+poke act 6144
+poke act+2 26624
+poke act+4 192 w1
+hold up
+waituntil room_id == 0 120 w1
+hold none
+run 50
+poke act 6656
+poke act+2 30720
+poke act+4 192 w1
+hold up
+waituntil room_id == 2 120 w1
+hold none
+run 40
+screenshot shots/06_library.ppm
+
+echo == fight the Hollow
+poke act 23040
+poke act+2 25600
+poke act+4 0 w1
+run 2
+poke act+26 23040
+poke act+28 33280
+run 60
+screenshot shots/07_fight.ppm
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+print mon_hp+2 w1
+print player_hp w1
+waituntil mon_hp+2 == 0 200 w1
+run 30
+
+echo == brass key on the reading table
+poke act 30720
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 5 60 w1
+run 60
+screenshot shots/08_brass.ppm
+tap 1
+run 120
+expect inv == 14 w1
+
+echo == library view 2
+poke act 15360
+poke act+2 52224
+run 60
+expect view_id == 4 w1
+screenshot shots/09_library2.ppm
+
+echo == through the foyer to the cellar door
+poke act 58880
+poke act+2 30720
+poke act+4 64 w1
+hold up
+waituntil room_id == 0 120 w1
+hold none
+run 50
+poke act 55296
+poke act+2 59392
+poke act+4 0 w1
+run 30
+screenshot shots/10_foyer_north.ppm
+poke act+4 0 w1
+hold up
+waituntil texts_shown == 6 120 w1
+run 60
+hold none
+screenshot shots/11_unlock.ppm
+tap 1
+waituntil room_id == 3 120 w1
+run 60
+screenshot shots/12_cellar.ppm
+
+echo == fight the second Hollow
+poke act 28672
+poke act+2 25600
+poke act+4 0 w1
+run 2
+poke act+26 28672
+poke act+28 33792
+run 40
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+waituntil mon_hp+3 == 0 300 w1
+print player_hp w1
+run 30
+
+echo == gate key on the altar
+poke act 28672
+poke act+2 44032
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 7 60 w1
+run 60
+screenshot shots/13_gate.ppm
+tap 1
+run 120
+expect inv == 30 w1
+
+echo == out through the cellar door and the front door
+poke act 28672
+poke act+2 5120
+poke act+4 128 w1
+hold up
+waituntil room_id == 0 160 w1
+hold none
+run 60
+poke act 30720
+poke act+2 5120
+poke act+4 128 w1
+hold up
+waituntil game_state == 3 160 w1
+hold none
+run 60
+screenshot shots/14_win.ppm
+expect game_state == 3 w1
+expectpace 0
+spmin
