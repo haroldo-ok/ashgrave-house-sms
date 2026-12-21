@@ -118,6 +118,17 @@ void sound_tick(void) {
             vol(3, 6 + (t >> 1));
             if (t > 16) { vol(3, 15); sfx_t = 0; }
             break;
+        case SFX_GUN:      /* sharp crack */
+            if (t == 1) psg_port = 0xE0 | 0x04 | 0x00;
+            vol(3, t < 3 ? 0 : t >> 2);
+            tone(1, 60 + t * 40); vol(1, t >> 1);
+            if (t > 40) { vol(3, 15); vol(1, 15); sfx_t = 0; }
+            break;
+        case SFX_CLICK:
+            if (t == 1) psg_port = 0xE0 | 0x04 | 0x00;
+            vol(3, t < 3 ? 6 : 15);
+            if (t > 3) sfx_t = 0;
+            break;
         default: sfx_t = 0;
         }
     }

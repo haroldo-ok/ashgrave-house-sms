@@ -8,6 +8,8 @@
 #define SFX_PICKUP 3
 #define SFX_DOOR 4
 #define SFX_SWING 5
+#define SFX_GUN 6
+#define SFX_CLICK 7
 void sound_init(void);
 void music_play(unsigned char song);
 void music_stop(void);

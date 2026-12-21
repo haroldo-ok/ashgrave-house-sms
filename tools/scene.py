@@ -276,7 +276,7 @@ def pillar(x, z, r, h, col):
 
 # --------------------------------------------------------------------------
 # items (id: 1 poker, 2 brandy, 3 brass key, 4 gate key)
-ITEM_NAMES = {1: 'IRON POKER', 2: 'BRANDY FLASK', 3: 'BRASS KEY', 4: 'GATE KEY'}
+ITEM_NAMES = {1: 'IRON POKER', 2: 'BRANDY FLASK', 3: 'BRASS KEY', 4: 'GATE KEY', 5: 'REVOLVER', 6: 'CARTRIDGES', 7: 'GREENHOUSE KEY', 8: 'BONE KEY', 9: 'NURSERY KEY', 10: 'SIGNET RING'}
 
 def item_mesh(item):
     m = Mesh()
@@ -304,17 +304,70 @@ def item_mesh(item):
         box(m, T(0, 0.02, -0.04), 0.045, 0.045, 0.40, (0.35, 0.36, 0.40))
         box(m, T(0.07, 0.02, -0.20), 0.10, 0.045, 0.06, (0.35, 0.36, 0.40))
         box(m, T(-0.12, 0.02, 0.36), 0.10, 0.02, 0.07, C['paper'])
+    elif item == 5:  # revolver lying on its side
+        R = RY(2.1)
+        gm = (0.28, 0.28, 0.32)
+        box(m, R @ T(0, 0.03, 0.10), 0.04, 0.05, 0.26, gm)            # barrel
+        box(m, R @ T(0, 0.04, -0.04), 0.07, 0.08, 0.08, gm)           # cylinder
+        box(m, R @ T(0, 0.04, -0.09), 0.05, 0.07, 0.05, gm)           # frame
+        box(m, R @ T(0, 0.03, -0.16) @ RY(0.0) @ RX(0.0), 0.05, 0.05, 0.13, (0.35, 0.18, 0.07))  # grip
+        box(m, R @ T(0, 0.015, -0.06), 0.02, 0.03, 0.06, gm)          # trigger guard
+    elif item == 6:  # box of cartridges
+        box(m, T(0, 0.05, 0), 0.20, 0.10, 0.14, (0.62, 0.50, 0.28))
+        box(m, T(0, 0.101, 0.0), 0.16, 0.002, 0.06, (0.45, 0.08, 0.06))
+        for k in range(4):
+            box(m, T(-0.06 + k * 0.04, 0.13, -0.10), 0.025, 0.06, 0.025, C['brass'])
+    elif item == 7:  # greenhouse key: dark iron with a green ribbon
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            box(m, T(0.08 * math.cos(a), 0.02, 0.18 + 0.08 * math.sin(a)) @ RY(-a), 0.03, 0.03, 0.07, (0.30, 0.32, 0.30))
+        box(m, T(0, 0.02, -0.02), 0.035, 0.035, 0.32, (0.30, 0.32, 0.30))
+        box(m, T(0.05, 0.02, -0.15), 0.07, 0.035, 0.05, (0.30, 0.32, 0.30))
+        box(m, T(-0.09, 0.025, 0.30), 0.06, 0.02, 0.16, (0.10, 0.55, 0.20))
+        box(m, T(0.07, 0.025, 0.30), 0.06, 0.02, 0.14, (0.10, 0.55, 0.20))
+    elif item == 8:  # bone key: carved ivory
+        bone = (0.90, 0.86, 0.70)
+        box(m, T(0, 0.03, 0.18), 0.16, 0.05, 0.14, bone)
+        box(m, T(0, 0.031, 0.18), 0.06, 0.055, 0.05, (0.20, 0.15, 0.10))
+        box(m, T(0, 0.03, -0.02), 0.04, 0.04, 0.30, bone)
+        box(m, T(0.05, 0.03, -0.14), 0.08, 0.04, 0.04, bone)
+        box(m, T(0.04, 0.03, -0.07), 0.05, 0.04, 0.03, bone)
+    elif item == 9:  # little nursery key with a blue ribbon bow
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            box(m, T(0.06 * math.cos(a), 0.02, 0.14 + 0.06 * math.sin(a)) @ RY(-a), 0.025, 0.025, 0.05, C['brass'])
+        box(m, T(0, 0.02, 0.0), 0.03, 0.03, 0.22, C['brass'])
+        box(m, T(0.035, 0.02, -0.09), 0.05, 0.03, 0.03, C['brass'])
+        box(m, T(-0.07, 0.025, 0.22) @ RY(0.6), 0.10, 0.02, 0.06, (0.35, 0.55, 0.95))
+        box(m, T(0.07, 0.025, 0.22) @ RY(-0.6), 0.10, 0.02, 0.06, (0.35, 0.55, 0.95))
+        box(m, T(0, 0.03, 0.22), 0.04, 0.03, 0.04, (0.25, 0.40, 0.85))
+    elif item == 10:  # gold signet ring with a red stone
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            box(m, T(0.09 * math.cos(a), 0.03, 0.09 * math.sin(a)) @ RY(-a), 0.035, 0.06, 0.05, (0.85, 0.62, 0.15))
+        box(m, T(0.10, 0.04, 0), 0.06, 0.08, 0.08, (0.85, 0.62, 0.15))
+        box(m, T(0.13, 0.04, 0), 0.02, 0.06, 0.06, (0.80, 0.05, 0.05), flags=1)
     return m
 
 # --------------------------------------------------------------------------
 # characters. pose: dict of joint angles (radians)
-def human(kind, pose, poker=False):
+def human(kind, pose, poker=False, gun=False):
     m = Mesh()
     if kind == 'iris':
         coat = (0.48, 0.10, 0.10); coat_d = (0.30, 0.06, 0.07); skin = (0.85, 0.62, 0.48)
         trous = (0.12, 0.11, 0.14); boot = (0.10, 0.06, 0.04); hair = (0.45, 0.16, 0.06)
         hip_y = 0.92; thigh = 0.44; shin = 0.44; tor_h = 0.56; sh_w = 0.22
         uarm = 0.30; farm = 0.28; lean = 0.0
+    elif kind == 'husk':
+        coat = (0.30, 0.30, 0.34); coat_d = (0.18, 0.18, 0.21); skin = (0.62, 0.66, 0.70)
+        trous = (0.16, 0.16, 0.19); boot = (0.08, 0.06, 0.05); hair = (0.85, 0.85, 0.85)
+        hip_y = 1.02; thigh = 0.50; shin = 0.50; tor_h = 0.60; sh_w = 0.24
+        uarm = 0.44; farm = 0.44; lean = 0.30
+    elif kind == 'warden':
+        coat = (0.38, 0.05, 0.06); coat_d = (0.22, 0.03, 0.04); skin = (0.88, 0.84, 0.70)
+        trous = coat_d; boot = (0.10, 0.08, 0.07); hair = coat_d
+        hip_y = 1.0; thigh = 0.48; shin = 0.48; tor_h = 0.62; sh_w = 0.26
+        uarm = 0.42; farm = 0.42; lean = 0.18
     else:
         coat = (0.20, 0.18, 0.16); coat_d = (0.12, 0.11, 0.10); skin = (0.52, 0.58, 0.46)
         trous = (0.20, 0.18, 0.16); boot = skin; hair = (0.30, 0.34, 0.27)
@@ -335,6 +388,16 @@ def human(kind, pose, poker=False):
     if kind == 'iris':
         # coat skirt
         box(m, root @ T(0, hip_y - 0.18, -0.01), 0.40, 0.42, 0.28, coat_d)
+    elif kind == 'warden':
+        # long robe to the floor, flared
+        box(m, root @ T(0, hip_y - 0.30, 0.0), 0.48, 0.62, 0.36, coat_d)
+        box(m, root @ T(0, 0.22, 0.0), 0.56, 0.40, 0.42, coat_d)
+        box(m, root @ T(0, hip_y - 0.05, 0.0), 0.50, 0.08, 0.36, (0.55, 0.45, 0.20))  # belt
+    elif kind == 'husk':
+        # the remains of a good suit: waistcoat and torn coat tails
+        box(m, root @ T(0, hip_y - 0.12, -0.04), 0.40, 0.30, 0.26, coat_d)
+        box(m, root @ T(-0.12, hip_y - 0.38, -0.08), 0.12, 0.26, 0.06, coat_d)
+        box(m, root @ T(0.12, hip_y - 0.34, -0.08), 0.12, 0.20, 0.06, coat_d)
     else:
         # tattered robe pieces
         box(m, root @ T(0, hip_y - 0.20, 0.0), 0.36, 0.50, 0.26, coat_d)
@@ -353,6 +416,24 @@ def human(kind, pose, poker=False):
         box(m, Mhd @ T(0, 0.10, -0.15), 0.11, 0.11, 0.10, hair)  # bun
         box(m, Mhd @ T(-0.05, 0.02, 0.105), 0.035, 0.03, 0.01, (0.15, 0.08, 0.05))
         box(m, Mhd @ T(0.05, 0.02, 0.105), 0.035, 0.03, 0.01, (0.15, 0.08, 0.05))
+    elif kind == 'husk':
+        # white hair, round spectacles over pale blue burning eyes, slack jaw
+        box(m, Mhd @ T(0, 0.10, -0.03), 0.22, 0.07, 0.20, hair)
+        box(m, Mhd @ T(0, 0.02, -0.10), 0.21, 0.16, 0.04, hair)
+        for sx in (-0.05, 0.05):
+            box(m, Mhd @ T(sx, 0.02, 0.107), 0.06, 0.05, 0.01, (0.10, 0.10, 0.12))
+            box(m, Mhd @ T(sx, 0.02, 0.113), 0.035, 0.03, 0.01, (0.55, 0.85, 1.0), flags=1)
+        box(m, Mhd @ T(0, -0.08, 0.107), 0.08, 0.05, 0.01, (0.05, 0.04, 0.05))
+        box(m, Mn @ T(0, 0.02, 0.06), 0.10, 0.06, 0.02, (0.85, 0.85, 0.80))   # collar
+    elif kind == 'warden':
+        # hood and skull face, burning red eyes, a crown of iron nails
+        box(m, Mhd @ T(0, 0.04, -0.04), 0.28, 0.30, 0.26, coat)
+        box(m, Mhd @ T(0, 0.0, 0.04), 0.18, 0.22, 0.16, skin)
+        box(m, Mhd @ T(-0.045, 0.03, 0.121), 0.045, 0.04, 0.01, (1.0, 0.15, 0.05), flags=1)
+        box(m, Mhd @ T(0.045, 0.03, 0.121), 0.045, 0.04, 0.01, (1.0, 0.15, 0.05), flags=1)
+        box(m, Mhd @ T(0, -0.06, 0.121), 0.10, 0.02, 0.01, (0.10, 0.05, 0.05))
+        for k in range(5):
+            box(m, Mhd @ T(-0.10 + k * 0.05, 0.22, -0.02), 0.02, 0.10, 0.02, (0.35, 0.35, 0.38))
     else:
         box(m, Mhd @ T(0, 0.10, -0.02), 0.20, 0.06, 0.20, hair)
         box(m, Mhd @ T(-0.05, 0.02, 0.106), 0.05, 0.035, 0.01, (1.0, 0.95, 0.35), flags=1)
@@ -366,8 +447,14 @@ def human(kind, pose, poker=False):
         Me = Ms @ T(0, -uarm, 0) @ RX(-el)
         box(m, Me @ T(0, -farm / 2, 0), 0.10, farm, 0.10, coat if kind == 'iris' else skin)
         box(m, Me @ T(0, -farm - 0.05, 0), 0.08, 0.10, 0.08, skin)
-        if kind == 'hollow':   # claws
-            box(m, Me @ T(0, -farm - 0.13, 0.02), 0.07, 0.08, 0.03, (0.25, 0.22, 0.18))
+        if kind in ('hollow', 'warden', 'husk'):   # claws
+            box(m, Me @ T(0, -farm - 0.13, 0.02), 0.07, 0.10 if kind == 'warden' else 0.08, 0.03, (0.25, 0.22, 0.18))
+        if gun and side == 'R':
+            Mg = Me @ T(0, -farm - 0.06, 0)
+            gm = (0.30, 0.30, 0.34)
+            box(m, Mg @ T(0, -0.10, 0.0), 0.04, 0.22, 0.04, gm)
+            box(m, Mg @ T(0, -0.02, 0.0), 0.06, 0.07, 0.07, gm)
+            box(m, Mg @ T(0, 0.02, -0.05), 0.04, 0.05, 0.10, (0.35, 0.18, 0.07))
         if poker and side == 'R':
             Mp = Me @ T(0, -farm - 0.05, 0) @ RX(-math.pi / 2)
             box(m, Mp @ T(0, -0.36, 0), 0.035, 0.80, 0.035, (0.30, 0.30, 0.34))
@@ -379,6 +466,7 @@ def poses(kind):
     """frames: 0 idle, 1-4 walk cycle, 5-6 attack."""
     out = []
     out.append(dict(shL=0.05, shR=0.05, elL=0.15, elR=0.15) if kind == 'iris' else
+               dict(shL=0.3, shR=0.3, elL=0.5, elR=0.5, spreadL=0.15, spreadR=0.15) if kind == 'warden' else
                dict(shL=0.5, shR=0.5, elL=0.4, elR=0.4))
     for k in range(4):
         ph = 2 * math.pi * k / 4 + math.pi / 4
@@ -395,6 +483,9 @@ def poses(kind):
     if kind == 'iris':
         out.append(dict(shL=0.1, elL=0.2, shR=2.6, elR=0.3, thighL=0.25, thighR=-0.15))
         out.append(dict(shL=-0.2, elL=0.2, shR=0.9, elR=0.0, thighL=0.35, thighR=-0.25, kneeR=0.3))
+        # 7-8: revolver aim and recoil
+        out.append(dict(shL=0.15, elL=0.2, shR=1.55, elR=0.0, thighL=0.15, thighR=-0.1))
+        out.append(dict(shL=0.15, elL=0.2, shR=1.95, elR=-0.15, thighL=0.15, thighR=-0.1))
     else:
         out.append(dict(shL=2.4, shR=2.4, elL=0.3, elR=0.3, spreadL=0.3, spreadR=0.3))
         out.append(dict(shL=1.0, shR=1.0, elL=0.2, elR=0.2, thighL=0.3, thighR=-0.2))

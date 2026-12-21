@@ -3,7 +3,9 @@ run 200
 tap 1
 run 90
 tap 1
-waituntil game_state == 1 200 w1
+run 120
+tap 1
+waituntil game_state == 1 300 w1
 run 40
 echo == frame rate while walking (two actors in library later)
 print frame_count w1
@@ -25,8 +27,8 @@ run 100
 print frame_count w1
 poke act 23040
 poke act+2 25600
-poke act+26 23040
-poke act+28 31000
+poke act+28 23040
+poke act+30 31000
 waituntil player_hp < 6 300 w1
 screenshot shots/20_hurt.ppm
 waituntil game_state == 2 1500 w1

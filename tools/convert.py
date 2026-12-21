@@ -10,9 +10,10 @@ GEN = os.path.join(HERE, '..', 'gen')
 PREV = os.path.join(HERE, '..', 'build', 'preview')
 os.makedirs(GEN, exist_ok=True); os.makedirs(PREV, exist_ok=True)
 meta = json.load(open(os.path.join(R, 'meta.json')))
+KINDS = ('iris', 'hollow', 'warden', 'husk')
 
-BG_BUDGET = 368          # BG tiles 0..367; sprite tiles 368..447
-SPR_BASE = 368
+BG_BUDGET = 364          # BG tiles 0..363; sprite tiles 364..447
+SPR_BASE = 364
 LEVELS = np.array([0, 85, 170, 255]) / 255.0
 SMS64 = np.array([[LEVELS[r], LEVELS[g], LEVELS[b]] for b in range(4) for g in range(4) for r in range(4)])
 def sms_byte(c):
@@ -45,6 +46,10 @@ def choose_palette(pix, k, fixed=()):
 
 MIXPEN = 0.06
 MIXMAX = 0.40
+MIXCHROMA = 0.04
+def chroma2(d):
+    m = d.mean(-1, keepdims=True)
+    return ((d - m) ** 2).sum(-1)
 def choose_palette_mix(pix, k):
     """greedy palette choice where a pixel may also be a 2x2 checker mix of two entries"""
     q = np.round(pix * 31).astype(int)
@@ -57,7 +62,7 @@ def choose_palette_mix(pix, k):
         for j in chosen:
             mid = (SMS64 + SMS64[j]) / 2                                 # 64 x 3
             dd2 = ((SMS64 - SMS64[j]) ** 2).sum(-1)
-            pen = MIXPEN * dd2 + np.where(dd2 > MIXMAX, 9.0, 0.0)
+            pen = MIXPEN * dd2 + np.where(dd2 > MIXMAX, 9.0, 0.0) + MIXCHROMA * chroma2(SMS64 - SMS64[j])
             dm = ((cols[:, None, :] - mid[None]) ** 2).sum(-1) + pen[None]
             cand = np.minimum(cand, dm)
         gains = (counts[:, None] * np.maximum(0, best[:, None] - cand)).sum(0)
@@ -75,7 +80,7 @@ def quantize_mix(img, palidx):
     keep = a <= b; a = a[keep]; b = b[keep]
     mid = (pal[a] + pal[b]) / 2
     dd2 = ((pal[a] - pal[b]) ** 2).sum(-1)
-    pen = MIXPEN * dd2 + np.where(dd2 > MIXMAX, 9.0, 0.0)
+    pen = MIXPEN * dd2 + np.where(dd2 > MIXMAX, 9.0, 0.0) + MIXCHROMA * chroma2(pal[a] - pal[b])
     H, W, _ = img.shape
     flat = img.reshape(-1, 3)
     d = ((flat[:, None, :] - mid[None]) ** 2).sum(-1) + pen[None]
@@ -220,12 +225,12 @@ def spr_load(name):
     a = d['rgba']; rgb = tone(a[..., :3]); m = a[..., 3] >= 0.5
     return rgb, m
 names = []
-for kind in ('iris', 'hollow'):
+for kind in KINDS:
     for s in range(3):
         for dd in range(8):
             for f in range(meta['actors'][kind]):
                 names.append('spr_%s_%d_%d_%d' % (kind, s, dd, f))
-items_n = ['item_%d_%s' % (i, z) for i in (1, 2, 3, 4) for z in ('s', 'b')]
+items_n = ['item_%d_%s' % (i, z) for i in range(1, 11) for z in ('s', 'b')]
 for n in names[::3] + items_n:
     rgb, m = spr_load(n); spr_pix.append(rgb[m])
 spr_pix = np.concatenate(spr_pix)
@@ -246,7 +251,7 @@ SCALES = [(16, 32), (24, 48), (24, 48)]
 print('actor frames')
 frame_tab = []   # bank, lo, hi, mask lo, mask hi
 sheet = []
-for ki, kind in enumerate(('iris', 'hollow')):
+for ki, kind in enumerate(KINDS):
     for s in range(3):
         W, H = SCALES[s]
         for dd in range(8):
@@ -266,11 +271,11 @@ for ki, kind in enumerate(('iris', 'hollow')):
 
 # ---------------------------------------------------------------- items
 item_s = []
-for it in (1, 2, 3, 4):
+for it in range(1, 11):
     ind = spr_quant('item_%d_s' % it)
     item_s += list(encode_tile(ind[:8, :8]) + encode_tile(ind[8:, :8]) + encode_tile(ind[:8, 8:]) + encode_tile(ind[8:, 8:]))
 carr('item_sprite_tiles', item_s)
-for it in (1, 2, 3, 4):
+for it in range(1, 11):
     ind = spr_quant('item_%d_b' % it)
     data = bytearray()
     for ty in range(8):
@@ -348,13 +353,13 @@ print('title')
 def title_overlay(rgb):
     im = Image.fromarray((rgb * 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
-    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf', 24)
+    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf', 21)
     f2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 9)
     t = 'ASHGRAVE HOUSE'
     w = d.textlength(t, font=f)
     d.text(((256 - w) / 2 + 2, 10), t, font=f, fill=(60, 0, 0))
     d.text(((256 - w) / 2, 8), t, font=f, fill=(225, 220, 200))
-    t2 = 'PRESS BUTTON 1'
+    t2 = '1  NEW GAME      2  CONTINUE'
     w2 = d.textlength(t2, font=f2)
     d.rectangle(((256 - w2) / 2 - 6, 172, (256 + w2) / 2 + 6, 186), fill=(0, 0, 0))
     d.text(((256 - w2) / 2, 174), t2, font=f2, fill=(225, 220, 200))
@@ -380,16 +385,14 @@ for k in range(64):
         font.append(b)
 carr('font1bpp', font)
 
-# ---------------------------------------------------------------- pack & write
-where = P.pack()
-hdr, banks = P.write()
-ft = []
-for (n, mask) in frame_tab:
-    ft += [where[n]]
-fixed.append('const unsigned char frame_bank[%d] = {%s};\n' % (len(ft), ','.join(map(str, ft))))
+# ---------------------------------------------------------------- pack & write (deferred)
+
 fixed.append('const unsigned char * const frame_ptr[%d] = {%s};\n' % (len(frame_tab), ','.join(n for n, _ in frame_tab)))
 fixed.append('const unsigned int frame_mask[%d] = {%s};\n' % (len(frame_tab), ','.join(str(m) for _, m in frame_tab)))
-fixed.append('const unsigned char actor_nframes[2] = {%d,%d};\n' % (meta['actors']['iris'], meta['actors']['hollow']))
+nfs = [meta['actors'][k] for k in KINDS]
+fixed.append('const unsigned char actor_nframes[%d] = {%s};\n' % (len(nfs), ','.join(map(str, nfs))))
+bases = [sum(24 * n for n in nfs[:i]) for i in range(len(nfs))]
+fixed.append('const unsigned int kind_base[%d] = {%s};\n' % (len(nfs), ','.join(map(str, bases))))
 
 # views
 vd = []
@@ -404,7 +407,7 @@ roomdesc = []; vbase = 0
 for ri, room in enumerate(meta['rooms']):
     g = np.array(room['grid'], np.uint8).reshape(-1)
     z = np.array(room['zone'], np.uint8).reshape(-1)
-    carr('r%d_grid' % ri, g); carr('r%d_zone' % ri, z)
+    P.add('r%d_gz' % ri, bytes(g) + bytes(z))
     tr = []
     for t in room['triggers']:
         kind = t['kind']
@@ -412,43 +415,53 @@ for ri, room in enumerate(meta['rooms']):
             tr.append([1, t['room'], int(round(t['x'] * 32)), int(round(t['z'] * 32)), t['a'], t['lock'], tid(t.get('text')), tid(t.get('utext'))])
         elif kind == 2:
             tr.append([2, t['item'], 0, 0, 0, 0, tid(t.get('text')), 0xFF])
+        elif kind == 5:
+            tr.append([5, t['n'], 0, 0, 0, 0, tid(t.get('text')), 0xFF])
         else:
-            tr.append([3, 0, 0, 0, 0, 0, tid(t.get('text')), 0xFF])
+            tr.append([kind, 0, 0, 0, 0, 0, tid(t.get('text')), 0xFF])
     carr('r%d_trig' % ri, [x for t in tr for x in t])
     its = []
     for it in room['items']:
         its += [it['item'], int(round(it['x'] * 32)), int(round(it['z'] * 32)), int(round(it['y'] * 32))]
     carr('r%d_items' % ri, its + [0])
     mo = room['monster']
-    mon = '{%d,%d,%d,%d}' % (int(mo['x'] * 32), int(mo['z'] * 32), mo['a'], mo['hp']) if mo else '{0,0,0,0}'
+    mon = '{%d,%d,%d,%d,%d,%d}' % (int(mo['x'] * 32), int(mo['z'] * 32), mo['a'], mo['hp'], mo['kind'], mo['speed']) if mo else '{0,0,0,0,0,0}'
     st = room['start']
-    roomdesc.append('{r%d_grid,r%d_zone,r%d_trig,r%d_items,%d,%d,%s,%d,%d}' % (ri, ri, ri, ri, vbase, len(room['views']), mon, int(st[0] * 32), int(st[1] * 32)))
+    roomdesc.append('{r%d_gz_bank,r%d_gz,r%d_trig,r%d_items,%d,%d,%s,%d,%d}' % (ri, ri, ri, ri, vbase, len(room['views']), mon, int(st[0] * 32), int(st[1] * 32)))
     vbase += len(room['views'])
 fixed.append('const RoomDesc rooms[%d] = {%s};\n' % (len(roomdesc), ',\n'.join(roomdesc)))
 
 # texts
-for k, s in texts.items():
-    fixed.append('static const char T_%s[] = "%s";\n' % (k, s.replace('"', '\\"')))
-fixed.append('const char * const texts[%d] = {%s};\n' % (len(tkeys), ','.join('T_' + k for k in tkeys)))
+tblob = bytearray(); offs = []
+base = 2 * len(tkeys)
+for k in tkeys:
+    offs.append(base + len(tblob)); tblob += texts[k].encode('ascii') + b'\0'
+P.add('textdata', u16le(offs) + tblob)
 tenum = ''.join('#define TXT_%s %d\n' % (k.upper(), i) for i, k in enumerate(tkeys))
 
+where = P.pack()
+hdr, banks = P.write()
+ft = []
+for (n, mask) in frame_tab:
+    ft += [where[n]]
+fixed.append('const unsigned char frame_bank[%d] = {%s};\n' % (len(ft), ','.join(map(str, ft))))
 # sin table (cos via +64): int8 * 127
 fixed.append('const signed char sintab[256] = {%s};\n' % ','.join(str(int(round(127 * math.sin(2 * math.pi * i / 256)))) for i in range(256)))
 
 with open(os.path.join(GEN, 'assets.h'), 'w') as f:
     f.write('#ifndef ASSETS_H\n#define ASSETS_H\n')
     f.write('typedef struct { unsigned char tbank; const unsigned char *tiles; unsigned int ntiles; unsigned char mbank; const unsigned char *map; unsigned char dbank; const unsigned char *data; const unsigned char *pal; unsigned char yaw; } ViewDesc;\n')
-    f.write('typedef struct { int x, z; unsigned char a, hp; } MonDesc;\n')
-    f.write('typedef struct { const unsigned char *grid, *zone, *trig, *items; unsigned char view0, nviews; MonDesc mon; int sx, sz; } RoomDesc;\n')
+    f.write('typedef struct { int x, z; unsigned char a, hp, kind, speed; } MonDesc;\n')
+    f.write('typedef struct { unsigned char gzbank; const unsigned char *gz, *trig, *items; unsigned char view0, nviews; MonDesc mon; int sx, sz; } RoomDesc;\n')
     f.write(''.join(hdr))
-    f.write('extern const unsigned char spr_palette[16];\nextern const unsigned char item_sprite_tiles[512];\n')
+    f.write('extern const unsigned char spr_palette[16];\nextern const unsigned char item_sprite_tiles[1280];\n')
     f.write('extern const unsigned char title_pal[16]; extern const unsigned int title_ntiles;\n')
     f.write('extern const unsigned char font1bpp[512];\n')
     f.write('extern const unsigned char frame_bank[]; extern const unsigned char * const frame_ptr[]; extern const unsigned int frame_mask[];\n')
-    f.write('extern const unsigned char actor_nframes[2];\n')
+    f.write('extern const unsigned char actor_nframes[]; extern const unsigned int kind_base[];\n')
     f.write('extern const ViewDesc views[]; extern const RoomDesc rooms[];\n')
-    f.write('extern const char * const texts[];\nextern const signed char sintab[256];\n')
-    f.write('#define NUM_ROOMS %d\n#define SPR_BASE %d\n' % (len(meta['rooms']), SPR_BASE))
+    f.write('extern const signed char sintab[256];\n')
+    f.write('#define NUM_ROOMS %d\n#define SPR_BASE %d\n#define NUM_MONSTERS %d\n' % (len(meta['rooms']), SPR_BASE, sum(1 for r in meta['rooms'] if r['monster'])))
     f.write(tenum)
     f.write('#endif\n')
 with open(os.path.join(GEN, 'fixed.c'), 'w') as f:

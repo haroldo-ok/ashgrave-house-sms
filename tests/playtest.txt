@@ -1,20 +1,20 @@
 symbols ashgrave.noi
-echo == boot / title
+echo == boot / title / two intro cards
 run 200
 expectvdp display 1
 expectcolors 8
 screenshot shots/00_title.ppm
 tap 1
 run 90
-screenshot shots/01_intro.ppm
 tap 1
-waituntil game_state == 1 200 w1
+run 120
+tap 1
+waituntil game_state == 1 300 w1
 run 40
 expect room_id == 0 w1
-expect player_hp == 6 w1
 screenshot shots/02_foyer.ppm
 
-echo == walk east through the door into the study
+echo == study: poker, brandy, journal
 poke act 58880
 poke act+2 30720
 poke act+4 64 w1
@@ -22,26 +22,8 @@ hold up
 waituntil room_id == 1 120 w1
 hold none
 run 60
-expectvdp display 1
-screenshot shots/03_study.ppm
-
-echo == take the poker by the fireplace
 poke act 34816
 poke act+2 39168
-poke act+4 0 w1
-run 40
-tap 1
-waituntil texts_shown == 2 60 w1
-run 60
-run 40
-screenshot shots/04_poker.ppm
-tap 1
-run 120
-expect inv == 2 w1
-
-echo == take the brandy on the side table
-poke act 18432
-poke act+2 18432
 poke act+4 0 w1
 run 40
 tap 1
@@ -49,28 +31,20 @@ waituntil texts_shown == 3 60 w1
 run 60
 tap 1
 run 120
-expect inv == 6 w1
-echo == examine the desk
-poke act 26624
+poke act 18432
 poke act+2 18432
-poke act+4 64 w1
+poke act+4 0 w1
 run 40
 tap 1
-waituntil texts_shown == 4 120 w1
+waituntil texts_shown == 4 60 w1
 run 60
-screenshot shots/05_desk.ppm
 tap 1
 run 120
+expect inv == 2 w2
+expect brandy == 1 w1
+expect weapon == 1 w1
 
-echo == inventory screen
-tap 2
-run 80
-screenshot shots/05b_inventory.ppm
-tap 2
-run 120
-expectvdp display 1
-expect game_state == 1 w1
-echo == back to the foyer, then the library
+echo == foyer -> dining room
 poke act 6144
 poke act+2 26624
 poke act+4 192 w1
@@ -78,24 +52,25 @@ hold up
 waituntil room_id == 0 120 w1
 hold none
 run 50
-poke act 6656
-poke act+2 30720
-poke act+4 192 w1
-hold up
-waituntil room_id == 2 120 w1
-hold none
-run 40
-screenshot shots/06_library.ppm
-
-echo == fight the Hollow
-poke act 23040
-poke act+2 25600
+poke act 6144
+poke act+2 59392
 poke act+4 0 w1
-run 2
-poke act+26 23040
-poke act+28 33280
+hold up
+waituntil room_id == 4 120 w1
+hold none
 run 60
-screenshot shots/07_fight.ppm
+expectvdp display 1
+screenshot shots/30_dining.ppm
+
+echo == fight the dining-room Hollow with the poker
+poke act 45056
+poke act+2 38400
+poke act+4 64 w1
+run 2
+poke act+28 51200
+poke act+30 38400
+run 30
+screenshot shots/31_dining_fight.ppm
 tap 1
 run 30
 tap 1
@@ -106,65 +81,233 @@ tap 1
 run 30
 tap 1
 run 30
-tap 1
-run 30
-print mon_hp+2 w1
-print player_hp w1
-waituntil mon_hp+2 == 0 200 w1
+waituntil mon_hp+4 == 0 300 w1
 run 30
 
-echo == brass key on the reading table
-poke act 30720
-poke act+2 47104
+echo == greenhouse key on the sideboard
+poke act 34816
+poke act+2 38912
 poke act+4 0 w1
 run 40
 tap 1
 waituntil texts_shown == 5 60 w1
 run 60
-screenshot shots/08_brass.ppm
+screenshot shots/32_greenkey.ppm
 tap 1
 run 120
-expect inv == 14 w1
+expect inv == 130 w2
 
-echo == library view 2
-poke act 15360
-poke act+2 52224
+echo == kitchen: revolver, cartridges, brandy
+poke act 59392
+poke act+2 18432
+poke act+4 64 w1
+hold up
+waituntil room_id == 5 120 w1
+hold none
 run 60
-expect view_id == 4 w1
-screenshot shots/09_library2.ppm
+screenshot shots/33_kitchen.ppm
+poke act 22528
+poke act+2 14336
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 6 60 w1
+run 60
+screenshot shots/34_revolver.ppm
+tap 1
+run 120
+poke act 38912
+poke act+2 26624
+poke act+4 64 w1
+run 40
+tap 1
+waituntil texts_shown == 7 60 w1
+run 60
+screenshot shots/34b_ammo.ppm
+tap 1
+run 120
+poke act 38912
+poke act+2 10240
+poke act+4 64 w1
+run 40
+tap 1
+waituntil texts_shown == 8 60 w1
+run 60
+screenshot shots/34d_brandy2.ppm
+tap 1
+run 120
+expect ammo == 9 w1
+expect brandy == 2 w1
 
-echo == through the foyer to the cellar door
+echo == equip the revolver from the inventory
+tap 2
+run 80
+tap down
+run 10
+screenshot shots/35_inventory.ppm
+tap 1
+waituntil texts_shown == 9 80 w1
+run 60
+tap 1
+run 100
+tap 2
+run 120
+expect weapon == 5 w1
+expect game_state == 1 w1
+
+echo == back through the dining room to the foyer and library
+poke act 6144
+poke act+2 18432
+poke act+4 192 w1
+hold up
+waituntil room_id == 4 120 w1
+hold none
+run 60
+poke act 6144
+poke act+2 6144
+poke act+4 128 w1
+hold up
+waituntil room_id == 0 120 w1
+hold none
+run 60
+poke act 6144
+poke act+2 30720
+poke act+4 192 w1
+hold up
+waituntil room_id == 2 120 w1
+hold none
+run 60
+
+echo == shoot the library Hollow
+poke act 23040
+poke act+2 25600
+poke act+4 0 w1
+run 2
+poke act+28 23040
+poke act+30 37120
+run 20
+tap 1
+run 12
+screenshot shots/36_shot.ppm
+run 40
+tap 1
+run 50
+tap 1
+run 50
+waituntil mon_hp+2 == 0 300 w1
+run 30
+print ammo w1
+
+echo == brass key
+poke act 30720
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 10 60 w1
+run 60
+tap 1
+run 120
+
+echo == unlock the conservatory with the greenhouse key
+poke act 47104
+poke act+2 59392
+poke act+4 0 w1
+hold up
+waituntil texts_shown == 11 120 w1
+hold none
+run 60
+screenshot shots/37_unlock_cons.ppm
+tap 1
+waituntil room_id == 6 120 w1
+run 60
+screenshot shots/38_conservatory.ppm
+
+echo == shoot the fast Hollow
+poke act 32768
+poke act+2 10240
+poke act+4 0 w1
+run 2
+poke act+28 32768
+poke act+30 23040
+run 20
+tap 1
+run 50
+tap 1
+run 50
+tap 1
+run 50
+waituntil mon_hp+6 == 0 300 w1
+run 30
+print ammo w1
+print player_hp w1
+
+echo == bone key from the statue
+poke act 30720
+poke act+2 22528
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 12 60 w1
+run 60
+screenshot shots/39_bonekey.ppm
+tap 1
+run 120
+
+echo == back to the foyer and down to the cellar
+poke act 30720
+poke act+2 6144
+poke act+4 128 w1
+hold up
+waituntil room_id == 2 120 w1
+hold none
+run 60
 poke act 58880
 poke act+2 30720
 poke act+4 64 w1
 hold up
 waituntil room_id == 0 120 w1
 hold none
-run 50
+run 60
 poke act 55296
 poke act+2 59392
 poke act+4 0 w1
-run 30
-screenshot shots/10_foyer_north.ppm
-poke act+4 0 w1
 hold up
-waituntil texts_shown == 6 120 w1
-run 60
+waituntil texts_shown == 13 120 w1
 hold none
-screenshot shots/11_unlock.ppm
+run 60
 tap 1
 waituntil room_id == 3 120 w1
 run 60
-screenshot shots/12_cellar.ppm
 
-echo == fight the second Hollow
+echo == cellar Hollow, with the poker
+tap 2
+run 80
+tap 1
+waituntil texts_shown == 14 80 w1
+run 60
+tap 1
+run 100
+tap 2
+run 120
+expect weapon == 1 w1
 poke act 28672
 poke act+2 25600
 poke act+4 0 w1
 run 2
-poke act+26 28672
-poke act+28 33792
-run 40
+poke act+28 28672
+poke act+30 33792
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
 tap 1
 run 30
 tap 1
@@ -180,25 +323,433 @@ run 30
 tap 1
 run 30
 waituntil mon_hp+3 == 0 300 w1
-print player_hp w1
 run 30
+print player_hp w1
 
-echo == gate key on the altar
-poke act 28672
-poke act+2 44032
+echo == cartridges between the barrels
+poke act 46592
+poke act+2 14336
+poke act+4 64 w1
+run 40
+tap 1
+waituntil texts_shown == 15 60 w1
+run 60
+screenshot shots/34c_ammo2.ppm
+tap 1
+run 120
+echo == drink brandy, unlock the crypt with the bone key
+tap 2
+run 80
+tap down
+run 4
+tap down
+run 4
+tap 1
+waituntil texts_shown == 16 80 w1
+run 60
+tap 1
+run 100
+tap 2
+run 120
+expect player_hp == 6 w1
+poke act 6144
+poke act+2 43008
+poke act+4 192 w1
+hold up
+waituntil texts_shown == 17 120 w1
+hold none
+run 60
+tap 1
+waituntil room_id == 7 120 w1
+run 60
+screenshot shots/40_crypt.ppm
+
+echo == the Warden: revolver, then the poker
+tap 2
+run 80
+tap down
+run 4
+tap 1
+waituntil texts_shown == 18 80 w1
+run 60
+tap 1
+run 100
+tap 2
+run 120
+expect weapon == 5 w1
+poke act 51200
+poke act+2 5120
+poke act+4 192 w1
+run 2
+poke act+28 38400
+poke act+30 5120
+run 20
+screenshot shots/41_warden.ppm
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+waituntil mon_hp+7 == 0 400 w1
+run 70
+print ammo w1
+print player_hp w1
+print kills w1
+
+echo == gate key on the tomb, then out
+poke act 26624
+poke act+2 18432
 poke act+4 0 w1
 run 40
 tap 1
-waituntil texts_shown == 7 60 w1
+waituntil texts_shown == 19 60 w1
 run 60
-screenshot shots/13_gate.ppm
+screenshot shots/42_gatekey.ppm
 tap 1
 run 120
-expect inv == 30 w1
-
-echo == out through the cellar door and the front door
+poke act 51200
+poke act+2 22528
+poke act+4 64 w1
+hold up
+waituntil room_id == 3 120 w1
+hold none
+run 60
 poke act 28672
 poke act+2 5120
+poke act+4 128 w1
+hold up
+waituntil room_id == 0 160 w1
+hold none
+run 60
+echo == sign the guest book (save)
+poke act 59392
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 20 80 w1
+run 60
+screenshot shots/50_guestbook.ppm
+tap 1
+waituntil texts_shown == 21 80 w1
+run 60
+tap 1
+run 120
+print ammo w1
+echo == up the servants stair
+poke act 6144
+poke act+2 59392
+poke act+4 0 w1
+hold up
+waituntil room_id == 4 160 w1
+hold none
+run 60
+poke act 59392
+poke act+2 18432
+poke act+4 64 w1
+hold up
+waituntil room_id == 5 160 w1
+hold none
+run 60
+poke act 30720
+poke act+2 6144
+poke act+4 128 w1
+hold up
+waituntil texts_shown == 22 120 w1
+hold none
+run 60
+screenshot shots/51_pry.ppm
+tap 1
+waituntil room_id == 8 120 w1
+run 60
+screenshot shots/52_gallery.ppm
+echo == gallery Hollow
+poke act 25600
+poke act+2 15360
+poke act+4 64 w1
+run 2
+poke act+28 42240
+poke act+30 15360
+run 20
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+waituntil mon_hp+8 == 0 300 w1
+run 30
+print ammo w1
+echo == bedroom
+poke act 59392
+poke act+2 22528
+poke act+4 64 w1
+hold up
+waituntil room_id == 9 160 w1
+hold none
+run 60
+screenshot shots/53_bedroom.ppm
+poke act 16384
+poke act+2 24576
+poke act+4 0 w1
+run 2
+poke act+28 16384
+poke act+30 35840
+run 20
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+waituntil mon_hp+9 == 0 300 w1
+run 30
+print ammo w1
+print player_hp w1
+poke act 38912
+poke act+2 14336
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 23 80 w1
+run 60
+screenshot shots/54_nurserykey.ppm
+tap 1
+run 120
+poke act 14336
+poke act+2 14336
+poke act+4 128 w1
+run 40
+tap 1
+waituntil texts_shown == 24 80 w1
+run 60
+screenshot shots/55_letter.ppm
+tap 1
+run 120
+poke act 22528
+poke act+2 38912
+poke act+4 64 w1
+run 40
+tap 1
+waituntil texts_shown == 25 80 w1
+run 60
+tap 1
+run 120
+expect inv == 2490 w2
+echo == nursery
+poke act 6144
+poke act+2 22528
+poke act+4 192 w1
+hold up
+waituntil room_id == 8 160 w1
+hold none
+run 60
+poke act 6144
+poke act+2 22528
+poke act+4 192 w1
+hold up
+waituntil texts_shown == 26 120 w1
+hold none
+run 60
+tap 1
+waituntil room_id == 10 120 w1
+run 60
+screenshot shots/56_nursery.ppm
+poke act 38912
+poke act+2 22528
+poke act+4 128 w1
+run 40
+tap 1
+waituntil texts_shown == 27 80 w1
+run 60
+screenshot shots/57_musicbox.ppm
+tap 1
+run 120
+poke act 26624
+poke act+2 34816
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 28 80 w1
+run 60
+tap 1
+run 120
+poke act 43008
+poke act+2 22528
+poke act+4 64 w1
+hold up
+waituntil room_id == 8 160 w1
+hold none
+run 60
+echo == lamp puzzle: one wrong try, then moon, sea, crown
+poke act 10240
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 29 80 w1
+run 60
+tap 1
+waituntil texts_shown == 30 80 w1
+run 60
+screenshot shots/58_lamps_reset.ppm
+tap 1
+run 120
+expect puzzle_ok == 0 w1
+poke act 26624
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 31 80 w1
+run 60
+tap 1
+run 120
+poke act 38912
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 32 80 w1
+run 60
+tap 1
+run 120
+poke act 10240
+poke act+2 47104
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 33 80 w1
+run 60
+tap 1
+waituntil texts_shown == 34 80 w1
+run 60
+screenshot shots/59_hatch.ppm
+tap 1
+run 120
+expect puzzle_ok == 1 w1
+echo == the attic and the Husk
+poke act 55296
+poke act+2 43008
+poke act+4 0 w1
+hold up
+waituntil room_id == 11 160 w1
+hold none
+run 60
+screenshot shots/60_attic.ppm
+poke act 28672
+poke act+2 10240
+poke act+4 0 w1
+run 2
+poke act+28 28672
+poke act+30 26880
+run 20
+screenshot shots/61_husk.ppm
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+tap 1
+run 45
+print mon_hp+11 w1
+print ammo w1
+print player_hp w1
+tap 2
+run 80
+tap 1
+run 60
+tap 1
+run 100
+tap 2
+run 120
+expect weapon == 1 w1
+poke act 28672
+poke act+2 10240
+poke act+4 0 w1
+run 2
+poke act+28 28672
+poke act+30 15872
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+tap 1
+run 30
+waituntil mon_hp+11 == 0 400 w1
+run 70
+print player_hp w1
+print kills w1
+poke act 26624
+poke act+2 43008
+poke act+4 0 w1
+run 40
+tap 1
+waituntil texts_shown == 36 80 w1
+run 60
+screenshot shots/62_ring.ppm
+tap 1
+run 120
+echo == back down and out with the ring
+poke act 26624
+poke act+2 6144
+poke act+4 128 w1
+hold up
+waituntil room_id == 8 160 w1
+hold none
+run 60
+poke act 10240
+poke act+2 6144
+poke act+4 128 w1
+hold up
+waituntil room_id == 5 160 w1
+hold none
+run 60
+poke act 6144
+poke act+2 18432
+poke act+4 192 w1
+hold up
+waituntil room_id == 4 160 w1
+hold none
+run 60
+poke act 6144
+poke act+2 6144
 poke act+4 128 w1
 hold up
 waituntil room_id == 0 160 w1
@@ -211,7 +762,24 @@ hold up
 waituntil game_state == 3 160 w1
 hold none
 run 60
-screenshot shots/14_win.ppm
-expect game_state == 3 w1
+screenshot shots/63_true_end.ppm
+tap 1
+run 120
+screenshot shots/64_stats.ppm
+expect kills == 8 w1
+tap 1
+run 60
+echo == reset, CONTINUE from the guest-book save
+reset
+run 200
+screenshot shots/65_title.ppm
+tap 2
+waituntil game_state == 1 300 w1
+run 60
+expect room_id == 0 w1
+expect inv == 442 w2
+expect puzzle_ok == 0 w1
+expect kills == 5 w1
+screenshot shots/66_continue.ppm
 expectpace 0
 spmin

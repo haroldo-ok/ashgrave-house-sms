@@ -13,6 +13,7 @@ RASTER = os.path.join(HERE, 'raster')
 
 SCALES = [(15.5, 16, 32), (18.5, 24, 48), (22, 24, 48)]   # ppm, canvas w, h
 SPRITE_PITCH = 38
+KINDS = ('iris', 'hollow', 'warden', 'husk')
 
 def write_scene(path, W, H, SS, M, campos, amb, lights, LS, mesh):
     with open(path, 'wb') as f:
@@ -125,13 +126,13 @@ SPRITE_AMB = (0.28, 0.27, 0.30)
 
 def render_sprites(meta):
     meta['actors'] = {}
-    for kind in ('iris', 'hollow'):
+    for kind in KINDS:
         P = poses(kind)
         for si, (ppm, W, H) in enumerate(SCALES):
             for d in range(8):
                 for fi, pose in enumerate(P):
                     m = Mesh()
-                    hm = human(kind, pose, poker=(kind == 'iris' and fi >= 5))
+                    hm = human(kind, pose, poker=(kind == 'iris' and fi in (5, 6)), gun=(kind == 'iris' and fi in (7, 8)))
                     R = RY(d * math.pi / 4)  # facing angle d*45deg relative to camera
                     for (a, b, c, col, oid, fl) in hm.tris:
                         m.tri(_tp(R, a), _tp(R, b), _tp(R, c), col, 5, fl)
@@ -157,7 +158,7 @@ def fit_matrix(mesh, W, H, pitch, yaw, margin=0.9):
     return eye, Tm @ M @ T(*(-cen))
 
 def render_items(meta):
-    for it in (1, 2, 3, 4):
+    for it in range(1, 11):
         m0 = item_mesh(it)
         m = Mesh(); [m.tri(*t[:3], t[3], 5, t[5]) for t in m0.tris]
         eye, M = fit_matrix(m, 16, 16, 50, 0.3, 0.95)
@@ -240,5 +241,7 @@ if __name__ == '__main__':
     if 'sprites' in what: render_sprites(meta)
     if 'items' in what: render_items(meta)
     if 'title' in what: render_title()
+    if 'kinds' in what:
+        for k in sys.argv[2:]: pass
     meta['texts'] = TEXTS
     json.dump(meta, open(mp, 'w'), indent=1, default=lambda o: o.tolist() if hasattr(o, 'tolist') else int(o))

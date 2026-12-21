@@ -16,9 +16,15 @@ SMS_EMBED_SDSC_HEADER_AUTO_DATE(1, 0, "Claude", "Ashgrave House", "Prerendered s
 #define ST_WIN   3
 unsigned char game_state;
 unsigned char room_id, view_id;
-unsigned char inv;              /* bit n = owns item n (1 poker, 2 brandy, 3 brass key, 4 gate key) */
-unsigned char taken;            /* bit n = item n removed from the house */
-unsigned char unlocked;         /* bit n = room n's locked door was opened */
+unsigned int inv;               /* bit n = owns item n (1 poker 3 brass 4 gate 5 revolver 7 green 8 bone) */
+unsigned int taken;             /* bit n = item n removed from the house */
+unsigned char brandy, ammo, weapon, kills, mo_speed;
+static const unsigned int bit16[16] = {1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768};
+static const unsigned char item_model[15] = {0,1,2,3,4,5,6,7,8,2,6,9,10,6,2};
+#define HAS(it) (inv & bit16[it])
+#define TAKEN(it) (taken & bit16[it])
+unsigned int unlocked;          /* bit n = room n's locked door was opened */
+unsigned char puzzle_ok, lamp_step;
 signed char mon_hp[NUM_ROOMS];
 unsigned char player_hp;
 unsigned char invuln;
@@ -66,6 +72,7 @@ typedef struct {
     unsigned int shown, want, pending;
     unsigned char uppos;
     unsigned char visible;
+    unsigned char psc, ssc;     /* scale of pending / shown frame */
 } Actor;
 
 Actor act[2];
@@ -78,12 +85,12 @@ static const unsigned char scale_tiles[3] = { 8, 18, 18 };
 static const unsigned char scale_ppm[3] = { 15, 18, 22 };
 
 #define ACT_TILE(i, b) (SPR_BASE + (i) * 36 + (b) * 18)
-#define ITEM_TILE(k)   (440 + (k) * 4)
+#define ITEM_TILE(k)   (436 + (k) * 4)
 
 /* room items currently shown */
 unsigned char ritem_n;
-unsigned char ritem_id[2];
-int ritem_sx[2], ritem_sy[2];
+unsigned char ritem_id[3];
+int ritem_sx[3], ritem_sy[3];
 
 /* ------------------------------------------------------------------ palettes & fades */
 unsigned char bgpal[16], sppal[16];
@@ -269,18 +276,24 @@ void text_mode(void) {
     clear_map();
     for (i = 0; i < 16; i++) bgpal[i] = textpal[i];
 }
+static const unsigned char * const itemimg_src[8] = {
+    itemimg_1, itemimg_2, itemimg_3, itemimg_4, itemimg_5, itemimg_6, itemimg_7, itemimg_8 };
+static const unsigned char itemimg_bank[8] = {
+    itemimg_1_bank, itemimg_2_bank, itemimg_3_bank, itemimg_4_bank,
+    itemimg_5_bank, itemimg_6_bank, itemimg_7_bank, itemimg_8_bank };
+
+/* it = item MODEL number 1..8 */
+/* story text lives in a ROM bank: map it, then use the pointer */
+const char *text_ptr(unsigned char t) {
+    SMS_mapROMBank(textdata_bank);
+    return (const char *)(textdata + (textdata[t * 2] | (textdata[t * 2 + 1] << 8)));
+}
+
 void show_item_image(unsigned char it) {
-    const unsigned char *src;
     unsigned char x, y;
-    unsigned char bank;
-    switch (it) {
-        case 1: src = itemimg_1; bank = itemimg_1_bank; break;
-        case 2: src = itemimg_2; bank = itemimg_2_bank; break;
-        case 3: src = itemimg_3; bank = itemimg_3_bank; break;
-        default: src = itemimg_4; bank = itemimg_4_bank; break;
-    }
-    SMS_mapROMBank(bank);
-    SMS_loadTiles(src, 64, 64 * 32);
+    if (it < 1 || it > 8) return;
+    SMS_mapROMBank(itemimg_bank[it - 1]);
+    SMS_loadTiles(itemimg_src[it - 1], 64, 64 * 32);
     for (y = 0; y < 8; y++) {
         SMS_setNextTileatXY(12, 2 + y);
         for (x = 0; x < 8; x++) SMS_setTile((64 + y * 8 + x) | TILE_USE_SPRITE_PALETTE);
@@ -292,9 +305,9 @@ void text_screen(unsigned char txt, unsigned char item) {
     text_mode();
     if (item) {
         show_item_image(item);
-        put_text(texts[txt], 2, 12, 28);
+        put_text(text_ptr(txt), 2, 12, 28);
     } else {
-        put_text(texts[txt], 2, 6, 28);
+        put_text(text_ptr(txt), 2, 6, 28);
     }
     put_str("- PRESS A BUTTON -", 7, 21);
     last_text = txt; texts_shown++;
@@ -317,12 +330,13 @@ void load_room(unsigned char r, unsigned int x, unsigned int z, unsigned char a)
     const RoomDesc *rd = &rooms[r];
     unsigned int i;
     room_id = r;
-    for (i = 0; i < 256; i++) { room_grid[i] = rd->grid[i]; room_zone[i] = rd->zone[i]; }
+    SMS_mapROMBank(rd->gzbank);
+    for (i = 0; i < 256; i++) { room_grid[i] = rd->gz[i]; room_zone[i] = rd->gz[256 + i]; }
     PL.x = x << 8; PL.z = z << 8; PL.a = a; PL.state = A_IDLE; PL.anim = 0;
     MO.active = 0;
     if (mon_hp[r] > 0) {
-        MO.active = 1; MO.kind = 1; MO.x = rd->mon.x << 8; MO.z = rd->mon.z << 8; MO.a = rd->mon.a;
-        MO.hp = mon_hp[r]; MO.state = A_IDLE; MO.timer = 90; MO.anim = 0;
+        MO.active = 1; MO.kind = rd->mon.kind; MO.x = rd->mon.x << 8; MO.z = rd->mon.z << 8; MO.a = rd->mon.a;
+        MO.hp = mon_hp[r]; mo_speed = rd->mon.speed; MO.state = A_IDLE; MO.timer = 90; MO.anim = 0;
     }
     view_id = rd->view0 + room_zone[((z >> 4) << 4) | (x >> 4)];
 }
@@ -331,27 +345,26 @@ void load_room(unsigned char r, unsigned int x, unsigned int z, unsigned char a)
 void place_items(void) {
     const RoomDesc *rd = &rooms[room_id];
     const unsigned char *p = rd->items;
-    unsigned char s;
     ritem_n = 0;
-    while (*p && ritem_n < 2) {
+    while (*p && ritem_n < 3) {
         unsigned char it = p[0];
-        if (!(taken & (1 << it))) {
+        if (!TAKEN(it)) {
             int sx, sy; unsigned char sc;
             project((unsigned int)p[1] << 8, (unsigned int)p[2] << 8, &sx, &sy, &sc);
             sy -= (p[3] * scale_ppm[sc]) >> 5;
             ritem_id[ritem_n] = it; ritem_sx[ritem_n] = sx; ritem_sy[ritem_n] = sy;
-            SMS_loadTiles(item_sprite_tiles + (it - 1) * 128, ITEM_TILE(ritem_n), 128);
+            SMS_loadTiles(item_sprite_tiles + (item_model[it] - 1) * 128, ITEM_TILE(ritem_n), 128);
             ritem_n++;
         }
         p += 4;
     }
-    (void)s;
 }
 
 /* ------------------------------------------------------------------ sprite streaming */
 unsigned int frame_id(Actor *A) {
     unsigned char d = ((unsigned char)(A->a - cam_yaw + 16)) >> 5;
-    return (((A->kind * 3 + A->scale) * 8 + d) * 7) + A->anim;
+    unsigned char nf = actor_nframes[A->kind];
+    return kind_base[A->kind] + (A->scale * 8 + d) * nf + A->anim;
 }
 
 static unsigned char upload_budget;
@@ -360,9 +373,9 @@ void stream_actor(unsigned char i) {
     unsigned char n, total, sc;
     unsigned int id;
     if (!A->active || A->want == A->shown) return;
-    if (A->pending != A->want) { A->pending = A->want; A->uppos = 0; }
+    if (A->pending != A->want) { A->pending = A->want; A->uppos = 0; A->psc = A->scale; }
     id = A->pending;
-    sc = (id / 56) % 3;
+    sc = A->psc;
     total = scale_tiles[sc];
     n = total - A->uppos;
     if (n > upload_budget) n = upload_budget;
@@ -370,7 +383,7 @@ void stream_actor(unsigned char i) {
     SMS_mapROMBank(frame_bank[id]);
     SMS_loadTiles(frame_ptr[id] + A->uppos * 32, ACT_TILE(i, A->buf ^ 1) + A->uppos, n * 32);
     A->uppos += n; upload_budget -= n;
-    if (A->uppos >= total) { A->buf ^= 1; A->shown = A->pending; A->pending = 0xFFFF; }
+    if (A->uppos >= total) { A->buf ^= 1; A->shown = A->pending; A->ssc = A->psc; A->pending = 0xFFFF; }
 }
 
 void draw_actor(unsigned char i) {
@@ -382,7 +395,7 @@ void draw_actor(unsigned char i) {
     if (A->state == A_DEAD && (frame_count & 2)) return;
     if (i == 0 && invuln && (frame_count & 4)) return;
     id = A->shown;
-    sc = (id / 56) % 3;
+    sc = A->ssc;
     cols = scale_w[sc]; rows = scale_h[sc];
     mask = frame_mask[id];
     x0 = A->sx - cols * 4;
@@ -437,6 +450,7 @@ void update_occluders(void) {
 
 /* ------------------------------------------------------------------ gameplay */
 unsigned char pl_cell, pl_prev_cell;
+unsigned char gun_flash;
 unsigned int pl_safe_x, pl_safe_z;
 
 void hurt_player(unsigned char from_a) {
@@ -449,12 +463,13 @@ void hurt_player(unsigned char from_a) {
     move_actor(&PL, sintab[from_a] >> 1 << 1, sintab[(unsigned char)(from_a + 64)] >> 1 << 1);
 }
 
+
 void monster_update(void) {
     int dx, dz; unsigned int d; unsigned char ta; signed char df;
     if (!MO.active) return;
     MO.animt++;
     if (MO.state == A_DEAD) {
-        if (--MO.timer == 0) { MO.active = 0; mon_hp[room_id] = 0; music_play(SONG_HOUSE); }
+        if (--MO.timer == 0) { MO.active = 0; mon_hp[room_id] = 0; kills++; music_play(SONG_HOUSE); }
         return;
     }
     dx = (int)HI(PL.x) - (int)HI(MO.x);
@@ -472,7 +487,7 @@ void monster_update(void) {
         if (df > 2) MO.a += 2; else if (df < -2) MO.a -= 2; else MO.a = ta;
         if (d < 22 && df > -24 && df < 24) { MO.state = A_ATTACK; MO.timer = 0; break; }
         if (df > -40 && df < 40) {
-            move_actor(&MO, (sintab[MO.a] * 90) >> 7, (sintab[(unsigned char)(MO.a + 64)] * 90) >> 7);
+            move_actor(&MO, (sintab[MO.a] * mo_speed) >> 7, (sintab[(unsigned char)(MO.a + 64)] * mo_speed) >> 7);
             if ((MO.animt & 7) == 0) MO.anim = (MO.anim >= 4 || MO.anim < 1) ? 1 : MO.anim + 1;
         }
         break;
@@ -481,8 +496,10 @@ void monster_update(void) {
         if (MO.timer < 22) MO.anim = 5;
         else MO.anim = 6;
         if (MO.timer == 22) {
-            if (d < 28 && angdiff(atan2_256(dx, dz), MO.a) > -32 && angdiff(atan2_256(dx, dz), MO.a) < 32)
+            if (d < 28 && angdiff(atan2_256(dx, dz), MO.a) > -32 && angdiff(atan2_256(dx, dz), MO.a) < 32) {
                 hurt_player(MO.a);
+                if (MO.kind >= 2 && player_hp) { invuln = 0; hurt_player(MO.a); }
+            }
             sfx_play(SFX_SWING);
         }
         if (MO.timer > 44) { MO.state = A_WALK; MO.anim = 1; }
@@ -511,31 +528,64 @@ void refresh_after_text(void) {
     fade_in();
 }
 
+void save_game(void);
+unsigned char text_choice(unsigned char txt);
 void do_trigger_action(unsigned char t) {
     const unsigned char *tr = rooms[room_id].trig + (t - 1) * 8;
     if (tr[0] == 2) {               /* item */
         unsigned char it = tr[1];
-        if (taken & (1 << it)) return;
-        taken |= 1 << it; inv |= 1 << it;
+        if (TAKEN(it)) return;
+        taken |= bit16[it];
+        if (it == 2 || it == 9 || it == 14) brandy++;
+        else if (it == 6 || it == 10 || it == 13) ammo += 6;
+        else {
+            inv |= bit16[it];
+            if (it == 5) { ammo += 3; if (weapon == 0) weapon = 5; }
+            if (it == 1 && weapon == 0) weapon = 1;
+        }
         sfx_play(SFX_PICKUP);
-        text_screen(tr[6], it);
+        text_screen(tr[6], item_model[it]);
         refresh_after_text();
     } else if (tr[0] == 3) {        /* examine */
         text_screen(tr[6], 0);
         refresh_after_text();
+    } else if (tr[0] == 4) {        /* guest book: save */
+        if (text_choice(tr[6]) == 1) { save_game(); text_screen(TXT_SAVED, 0); }
+        else text_screen(TXT_NOSAVE, 0);
+        refresh_after_text();
+    } else if (tr[0] == 5) {        /* gallery lamps: moon, sea, crown */
+        static const unsigned char lamp_order[3] = { 1, 2, 0 };
+        unsigned char n = tr[1];
+        sfx_play(SFX_CLICK);
+        text_screen(tr[6], 0);
+        if (!puzzle_ok) {
+            if (n == lamp_order[lamp_step]) lamp_step++;
+            else {
+                lamp_step = (n == lamp_order[0]) ? 1 : 0;
+                if (!lamp_step) text_screen(TXT_LAMPS_RESET, 0);
+            }
+            if (lamp_step == 3) {
+                puzzle_ok = 1; unlocked |= bit16[room_id];
+                sfx_play(SFX_DOOR);
+                text_screen(TXT_UNLOCK_ATTIC, 0);
+            }
+        }
+        refresh_after_text();
     }
 }
 
-void attack_check(void) {
+unsigned char shots_fired, hits_landed;
+void attack_check(unsigned char range, signed char cone, unsigned char dmg) {
     int dx, dz; unsigned int d; signed char df;
     if (!MO.active || MO.state == A_DEAD) return;
     dx = (int)HI(MO.x) - (int)HI(PL.x);
     dz = (int)HI(MO.z) - (int)HI(PL.z);
     d = dist_approx(dx, dz);
     df = angdiff(atan2_256(dx, dz), PL.a);
-    if (d < 34 && df > -40 && df < 40) {
+    if (d < range && df > -cone && df < cone) {
         sfx_play(SFX_HIT);
-        MO.hp--;
+        hits_landed++;
+        MO.hp -= dmg;
         mon_hp[room_id] = MO.hp;
         move_actor(&MO, sintab[PL.a] * 3, sintab[(unsigned char)(PL.a + 64)] * 3);
         if (MO.hp <= 0) { MO.state = A_DEAD; MO.timer = 60; MO.anim = 0; }
@@ -547,15 +597,15 @@ void attack_check(void) {
 unsigned char door_trigger(unsigned char t) {
     const unsigned char *tr = rooms[room_id].trig + (t - 1) * 8;
     unsigned char lock = tr[5];
-    if (lock && !(inv & (1 << lock))) {
+    if (lock && (lock == 15 ? !puzzle_ok : !HAS(lock))) {
         text_screen(tr[6], 0);
         PL.x = pl_safe_x; PL.z = pl_safe_z; PL.a += 128;
         refresh_after_text();
         return 0;
     }
     if (tr[1] == 0xFF) { game_state = ST_WIN; return 1; }
-    if (lock && !(unlocked & (1 << room_id)) && tr[7] != 0xFF) {
-        unlocked |= 1 << room_id;
+    if (lock && !(unlocked & bit16[room_id]) && tr[7] != 0xFF) {
+        unlocked |= bit16[room_id];
         text_screen(tr[7], 0);
     } else {
         fade_out();
@@ -571,44 +621,60 @@ unsigned char door_trigger(unsigned char t) {
     return 1;
 }
 
+void put_num(unsigned char v, unsigned char x, unsigned char y) {
+    SMS_setNextTileatXY(x, y);
+    if (v >= 10) SMS_setTile((unsigned char)('0' - 32 + v / 10));
+    SMS_setTile((unsigned char)('0' - 32 + v % 10));
+}
+
+static const char * const item_nm[13] = { "", "IRON POKER", "BRANDY FLASK", "BRASS KEY", "GATE KEY",
+    "REVOLVER", "", "GREENHOUSE KEY", "BONE KEY", "", "", "NURSERY KEY", "SIGNET RING" };
+static const unsigned char item_txt[13] = { 0, TXT_GET_POKER, 0, TXT_GET_BRASS, TXT_GET_GATE,
+    TXT_GET_GUN, 0, TXT_GET_GREEN, TXT_GET_BONE, 0, 0, TXT_GET_NURS, TXT_GET_RING };
+static const unsigned char inv_order[9] = { 1, 5, 2, 3, 7, 8, 11, 4, 12 };
+
 void inventory_screen(void) {
-    unsigned char sel = 0, n, i, list[4], hpx;
+    unsigned char sel = 0, n, i, it, list[9], hpx, y;
     for (;;) {
         text_mode();
-        put_str("INVENTORY", 11, 2);
-        put_str("HEALTH", 4, 5);
-        for (hpx = 0; hpx < MAX_HP; hpx++) put_str(hpx < player_hp ? "#" : "-", 12 + hpx * 2, 5);
+        put_str("INVENTORY", 11, 1);
+        put_str("HEALTH", 3, 4);
+        for (hpx = 0; hpx < MAX_HP; hpx++) put_str(hpx < player_hp ? "#" : "-", 11 + hpx * 2, 4);
+        put_str("ROUNDS", 3, 6); put_num(ammo, 11, 6);
         n = 0;
-        for (i = 1; i <= 4; i++) if (inv & (1 << i)) {
-            static const char * const nm[5] = { "", "IRON POKER", "BRANDY FLASK", "BRASS KEY", "GATE KEY" };
-            put_str(nm[i], 7, 9 + n * 2); list[n++] = i;
+        for (i = 0; i < 9; i++) {
+            it = inv_order[i];
+            if (it == 2 ? brandy == 0 : !HAS(it)) continue;
+            y = 8 + n * 2;
+            put_str(item_nm[it], 7, y);
+            if (it == 2) { put_str("X", 21, y); put_num(brandy, 23, y); }
+            if (it == weapon) put_str("(HELD)", 21, y);
+            list[n++] = it;
         }
-        if (!n) put_str("(NOTHING)", 7, 9);
-        put_str("1: USE   2: BACK", 8, 21);
+        if (!n) put_str("(NOTHING)", 7, 8);
+        put_str("1: USE   2: BACK", 8, 23);
         if (sel >= n) sel = 0;
         display_on();
         fade_in();
         for (;;) {
-            if (n) {
-                for (i = 0; i < n; i++) put_str(i == sel ? ">" : " ", 5, 9 + i * 2);
-            }
+            for (i = 0; i < n; i++) put_str(i == sel ? ">" : " ", 5, 8 + i * 2);
             SMS_waitForVBlank(); sound_tick(); read_input();
             if ((pressed & PORT_A_KEY_DOWN) && n) sel = (sel + 1) % n;
             if ((pressed & PORT_A_KEY_UP) && n) sel = (sel + n - 1) % n;
             if (pressed & PORT_A_KEY_2) { fade_out(); refresh_after_text(); return; }
             if ((pressed & PORT_A_KEY_1) && n) {
-                if (list[sel] == 2) {
-                    inv &= ~(1 << 2); player_hp = MAX_HP;
+                it = list[sel];
+                if (it == 2) {
+                    brandy--; player_hp = MAX_HP;
                     sfx_play(SFX_PICKUP);
                     text_screen(TXT_DRINK, 0);
-                    break;   /* redraw inventory */
-                } else if (list[sel] == 1) {
-                    text_screen(TXT_GET_POKER, 1); break;
-                } else if (list[sel] == 3) {
-                    text_screen(TXT_GET_BRASS, 3); break;
+                } else if (it == 1 || it == 5) {
+                    weapon = it;
+                    text_screen(it == 1 ? TXT_EQUIP_POKER : TXT_EQUIP_GUN, it);
                 } else {
-                    text_screen(TXT_GET_GATE, 4); break;
+                    text_screen(item_txt[it], item_model[it]);
                 }
+                break;   /* redraw inventory */
             }
         }
     }
@@ -638,18 +704,33 @@ void player_update(void) {
             unsigned char t = front_trigger();
             dbg_t = t;
             const unsigned char *tr = t ? rooms[room_id].trig + (t - 1) * 8 : 0;
-            if (tr && (tr[0] == 2 || tr[0] == 3) && !(tr[0] == 2 && (taken & (1 << tr[1])))) {
+            if (tr && tr[0] >= 2 && !(tr[0] == 2 && TAKEN(tr[1]))) {
                 do_trigger_action(t);
-            } else if (inv & (1 << 1)) {
+            } else if (weapon == 1) {
                 PL.state = A_ATTACK; PL.timer = 0; sfx_play(SFX_SWING);
+            } else if (weapon == 5) {
+                PL.state = A_ATTACK; PL.timer = 100;   /* timers >= 100: revolver */
             }
         }
         break;
     case A_ATTACK:
         PL.timer++;
-        PL.anim = PL.timer < 10 ? 5 : 6;
-        if (PL.timer == 10) attack_check();
-        if (PL.timer > 26) { PL.state = A_IDLE; PL.anim = 0; }
+        if (PL.timer >= 100) {               /* revolver: aim, fire, recover */
+            PL.anim = PL.timer < 112 ? 7 : (PL.timer < 120 ? 8 : 7);
+            if (PL.timer == 112) {
+                if (ammo) {
+                    ammo--; shots_fired++;
+                    sfx_play(SFX_GUN);
+                    gun_flash = 2;
+                    attack_check(150, 14, 2);
+                } else sfx_play(SFX_CLICK);
+            }
+            if (PL.timer > 134) { PL.state = A_IDLE; PL.anim = 0; }
+        } else {
+            PL.anim = PL.timer < 10 ? 5 : 6;
+            if (PL.timer == 10) attack_check(34, 40, 1);
+            if (PL.timer > 26) { PL.state = A_IDLE; PL.anim = 0; }
+        }
         break;
     case A_HURT:
         PL.anim = 0;
@@ -709,13 +790,17 @@ void play_loop(void) {
         first = (MO.active && MO.sy > PL.sy) ? 1 : 0;
         draw_actor(first); draw_actor(first ^ 1);
         for (i = 0; i < ritem_n; i++) {
-            if (taken & (1 << ritem_id[i])) continue;
+            if (TAKEN(ritem_id[i])) continue;
             SMS_addSpriteClipping(ritem_sx[i] - 8, ritem_sy[i] - 12, ITEM_TILE(i) - 256);
             SMS_addSpriteClipping(ritem_sx[i], ritem_sy[i] - 12, ITEM_TILE(i) - 256 + 2);
         }
         SMS_finalizeSprites();
         SMS_waitForVBlank();
         SMS_copySpritestoSAT();
+        if (gun_flash) {
+            if (--gun_flash) { unsigned char q; for (q = 0; q < 16; q++) SMS_setBGPaletteColor(q, bgpal[q] | 0x15); }
+            else set_pal_level(0);
+        }
         update_occluders();
         upload_budget = 10;
         stream_actor(0); stream_actor(1);
@@ -723,6 +808,72 @@ void play_loop(void) {
     }
 }
 
+/* ---------------------------------------------------------------- battery save */
+#define SAVE_LEN 40
+unsigned char save_buf[SAVE_LEN];
+unsigned char has_save;
+static const unsigned char save_magic[4] = { 'A', 'S', 'H', '2' };
+
+void pack_save(void) {
+    unsigned char *p = save_buf, i, sum = 0;
+    for (i = 0; i < 4; i++) *p++ = save_magic[i];
+    *p++ = room_id;
+    *p++ = HI(PL.x); *p++ = HI(PL.z); *p++ = PL.a;
+    *p++ = inv & 0xFF; *p++ = inv >> 8;
+    *p++ = taken & 0xFF; *p++ = taken >> 8;
+    *p++ = unlocked & 0xFF; *p++ = unlocked >> 8;
+    for (i = 0; i < NUM_ROOMS; i++) *p++ = (unsigned char)mon_hp[i];
+    *p++ = player_hp; *p++ = brandy; *p++ = ammo; *p++ = weapon;
+    *p++ = kills; *p++ = shots_fired; *p++ = hits_landed; *p++ = puzzle_ok;
+    for (i = 0; i < SAVE_LEN - 1; i++) sum += save_buf[i] ^ i;
+    save_buf[SAVE_LEN - 1] = sum;
+}
+void save_game(void) {
+    unsigned char i;
+    pack_save();
+    SMS_enableSRAM();
+    for (i = 0; i < SAVE_LEN; i++) SMS_SRAM[i] = save_buf[i];
+    SMS_disableSRAM();
+    has_save = 1;
+}
+unsigned char check_save(void) {
+    unsigned char i, sum = 0;
+    SMS_enableSRAM();
+    for (i = 0; i < SAVE_LEN; i++) save_buf[i] = SMS_SRAM[i];
+    SMS_disableSRAM();
+    for (i = 0; i < 4; i++) if (save_buf[i] != save_magic[i]) return 0;
+    for (i = 0; i < SAVE_LEN - 1; i++) sum += save_buf[i] ^ i;
+    return sum == save_buf[SAVE_LEN - 1];
+}
+void load_saved(void) {          /* save_buf already holds a verified save */
+    const unsigned char *p = save_buf + 4;
+    unsigned char r, x, z, a, i;
+    r = *p++; x = *p++; z = *p++; a = *p++;
+    inv = p[0] | (p[1] << 8); p += 2;
+    taken = p[0] | (p[1] << 8); p += 2;
+    unlocked = p[0] | (p[1] << 8); p += 2;
+    for (i = 0; i < NUM_ROOMS; i++) mon_hp[i] = (signed char)*p++;
+    player_hp = *p++; brandy = *p++; ammo = *p++; weapon = *p++;
+    kills = *p++; shots_fired = *p++; hits_landed = *p++; puzzle_ok = *p++;
+    load_room(r, x, z, a);
+    pl_cell = 0xFF;
+}
+
+/* text with a 1/2 choice; returns 1 or 2 */
+unsigned char text_choice(unsigned char txt) {
+    text_mode();
+    put_text(text_ptr(txt), 2, 6, 28);
+    put_str("1: SIGN     2: LEAVE IT", 4, 20);
+    last_text = txt; texts_shown++;
+    display_on(); fade_in(); wait_frames(20);
+    for (;;) {
+        SMS_waitForVBlank(); sound_tick(); read_input();
+        if (pressed & PORT_A_KEY_1) { fade_out(); return 1; }
+        if (pressed & PORT_A_KEY_2) { fade_out(); return 2; }
+    }
+}
+
+unsigned char title_choice;
 void title_screen(void) {
     unsigned char i;
     game_state = ST_TITLE;
@@ -737,13 +888,19 @@ void title_screen(void) {
     display_on();
     music_play(SONG_TITLE);
     fade_in();
-    wait_button();
+    has_save = check_save();
+    for (;;) {
+        SMS_waitForVBlank(); sound_tick(); read_input();
+        if (pressed & PORT_A_KEY_1) { title_choice = 1; break; }
+        if ((pressed & PORT_A_KEY_2) && has_save) { title_choice = 2; break; }
+    }
     fade_out();
 }
 
 void new_game(void) {
     unsigned char r;
-    inv = 0; taken = 0; unlocked = 0; player_hp = MAX_HP; invuln = 0;
+    inv = 0; taken = 0; unlocked = 0; player_hp = MAX_HP; invuln = 0; puzzle_ok = 0; lamp_step = 0;
+    brandy = 0; ammo = 0; weapon = 0; kills = 0; shots_fired = 0; hits_landed = 0;
     for (r = 0; r < NUM_ROOMS; r++) mon_hp[r] = rooms[r].mon.hp;
     act[0].kind = 0; act[0].active = 1; act[0].buf = 0; act[0].shown = act[0].pending = 0xFFFF;
     act[1].kind = 1; act[1].buf = 0; act[1].shown = act[1].pending = 0xFFFF;
@@ -761,8 +918,14 @@ void main(void) {
     sound_init();
     for (;;) {
         title_screen();
-        text_screen(TXT_INTRO, 0);
         new_game();
+        if (title_choice == 2) {
+            check_save();
+            load_saved();
+        } else {
+            text_screen(TXT_INTRO, 0);
+            text_screen(TXT_INTRO2, 0);
+        }
         music_play(SONG_HOUSE);
         game_state = ST_PLAY;
         enter_view();
@@ -774,7 +937,14 @@ void main(void) {
             text_screen(TXT_DEAD, 0);
         } else if (game_state == ST_WIN) {
             music_play(SONG_TITLE);
-            text_screen(TXT_WIN, 0);
+            text_screen(HAS(12) ? TXT_WIN_TRUE : TXT_WIN, 0);
+            text_mode();
+            put_str("ASHGRAVE HOUSE", 9, 3);
+            put_str(HAS(12) ? "ENDING: LAID TO REST" : "ENDING: SURVIVOR", 4, 6);
+            put_str("HOLLOW ONES LAID TO REST", 4, 9); put_num(kills, 6, 11); put_str("OF", 9, 11); put_num(NUM_MONSTERS, 12, 11);
+            put_str("SHOTS FIRED", 4, 14); put_num(shots_fired, 6, 16);
+            put_str("BLOWS THAT LANDED", 4, 19); put_num(hits_landed, 6, 21);
+            display_on(); fade_in(); wait_frames(30); wait_button(); fade_out();
         }
     }
 }
